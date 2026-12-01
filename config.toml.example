@@ -9,6 +9,8 @@ show_sparklines = true
 spark_glyphs = "auto"
 # one row per metric instead of stretching panels to fill the screen
 condensed = false
+# panels per row, 1 to 5; 0 fits as many as the screen has room for
+columns = 0
 # rows and columns hidden by the screen's bezel
 margin_top = 1
 margin_bottom = 0

@@ -101,7 +101,7 @@ func (d *dashboard) Draw(buf *ui.Buffer) {
 	d.drawHeader(buf, image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+1))
 
 	n := len(d.hosts)
-	cols := max(1, min(n, r.Dx()/minPanelWidth))
+	cols := panelColumns(n, r.Dx()/minPanelWidth, d.cfg.Dashboard.Columns)
 	rows := (n + cols - 1) / cols
 	body := image.Rect(r.Min.X, r.Min.Y+1, r.Max.X, r.Max.Y)
 	cellH := max(panelHeight, body.Dy()/rows)
@@ -119,6 +119,15 @@ func (d *dashboard) Draw(buf *ui.Buffer) {
 		}
 		d.drawHost(buf, h, image.Rect(x0, y0, x1, min(y0+cellH, body.Max.Y)))
 	}
+}
+
+// panelColumns is how many of n panels go side by side: the configured number
+// if set, else as many as fit, but never more than there are panels.
+func panelColumns(n, fit, configured int) int {
+	if configured > 0 {
+		fit = configured
+	}
+	return max(1, min(n, fit))
 }
 
 func (d *dashboard) drawHeader(buf *ui.Buffer, r image.Rectangle) {

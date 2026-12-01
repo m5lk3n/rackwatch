@@ -108,6 +108,7 @@ See [config.toml.example](config.toml.example) for a full example.
 | `dashboard.show_sparklines` | Show the history graphs (default `true`) |
 | `dashboard.spark_glyphs` | `"eighths"` draws bars in eighth-row steps (`▁▂▃…█`). `"halves"` uses only `▄` and `█`. `"line"` draws just the top of each bar with `_`, `-` and `¯`, which every Linux text console font has; the eighth blocks show as diamonds there. `"auto"` picks `"line"` when running on a Linux virtual console (`/dev/ttyN`) or with `TERM=linux` (default `"auto"`) |
 | `dashboard.condensed` | Show each metric on a single row, without the extra rows that normally hold taller sparklines. Panels are only as tall as their content (7 rows) instead of filling the screen (default `false`) |
+| `dashboard.columns` | How many host panels to show side by side, `1` to `5`. `0` fits as many as the terminal has room for, at least 33 columns each. More columns make panels narrower, which leaves less room for sparklines. The web dashboard uses the same number in the `web.custom` rack picture; otherwise it shows at most this many per row and still wraps in narrow windows (default `0`) |
 | `dashboard.margin_top`, `margin_bottom`, `margin_left`, `margin_right` | Rows and columns to leave blank at each edge of the terminal, for parts the screen hides (default `0`) |
 | `screensaver.enabled` | Show the [digital rain](images/screensaver.png) from The Matrix now and then, so the screen doesn't keep the same image (default `true`). Any key or touch ends it early; `Ctrl-C` still quits |
 | `screensaver.interval` | How often the screensaver starts, e.g. `"10m"` (default `"10m"`) |
@@ -155,6 +156,7 @@ On the Linux console, rackwatch loads the theme's colors into the console's 16 c
 In a terminal window, taps on a touchscreen reach rackwatch like mouse clicks, with nothing to set up. On the Linux text console nothing passes them on, except gpm, which treats a touchscreen as a mouse and misses where the finger is. There, rackwatch reads the touchscreen itself:
 
 1. Find the device. `ls -l /dev/input/by-id/` lists stable names, which survive a reboot or replugging, unlike `/dev/input/eventN`. A panel often shows up more than once, e.g. as `…-event-if00` and `…-if02-event-mouse`. Run `sudo evtest`, pick each `event` device in turn and tap the screen: the right one reports `ABS_X`, `ABS_Y` and `BTN_TOUCH`. In `/proc/bus/input/devices` it's usually the one with `PROP=2`.
+
 2. Let the user running rackwatch read it. Input devices belong to the `input` group, so without it rackwatch can't open the device; evtest only worked because of `sudo`. The service installed by [install.sh](./install.sh) already runs with the `input` group, so skip this step for it. When running rackwatch yourself, add yourself to the group, then **log out and back in**, since group changes only apply to new logins:
 
    ```sh
@@ -250,14 +252,18 @@ If that prints a line, the TUI can read the host.
 ## When a remote source is unavailable
 
 - **The UI never waits on the network.** Each host has at most one fetch running at a time, in the background, with a timeout of `max(refresh, 30s)`. A host that hangs can't freeze the screen or delay the other hosts, and fetches don't pile up.
+
 - **The last good values stay on screen.** When a fetch fails, the values turn grey and the sparkline shows a `·` gap, so you can see the outage in the history.
+
 - **Each host shows a status:**
   - **UP** while data is fresh.
   - **STALE 302s** once the last good data is older than `stale_after`.
   - **DOWN** if the host has never answered, or its last good data is older than `down_after`.
 
   A short version of the error (e.g. `timeout`, `connection refused`, `unknown host`) appears on the bottom edge of the panel.
+
 - **Wrong responses are errors too.** A non-200 response, or a page that doesn't look like node_exporter output, counts as a failure rather than showing zeros. If a counter goes backwards (a reboot or exporter restart), that one reading's CPU and network rates are skipped instead of showing a nonsense value.
+
 - **Thresholds are highlighted.** Values at or above `[thresholds]` are highlighted, and so are the individual sparkline bars that crossed them. The highlight is each theme's warning color.
 
 ## Alerts
@@ -279,7 +285,9 @@ With `[telegram]` or `[ntfy]` enabled, rackwatch sends a message when a host goe
 ### Telegram
 
 1. Message [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot` and follow the steps. Put the token it gives you in `bot_token`. Anyone with the token can control the bot, **so keep `config.toml` private**; it's already in `.gitignore`.
+
 2. Send your new bot any message, so it's allowed to message you back. For a group, add the bot to the group instead.
+
 3. Look up the chat ID, then put it in `chat_id`:
 
    ```sh
@@ -293,8 +301,11 @@ With `[telegram]` or `[ntfy]` enabled, rackwatch sends a message when a host goe
 [ntfy](https://ntfy.sh) pushes notifications to its phone app or a browser tab, from [ntfy.sh](https://ntfy.sh) or a server you host yourself.
 
 1. Pick a topic. On ntfy.sh anyone who knows a topic's name can read it, so make it hard to guess, e.g. `rackwatch-` followed by the output of `openssl rand -hex 8`. Put it in `topic`.
+
 2. Subscribe to the topic in the ntfy app, or open `https://ntfy.sh/<topic>` in a browser.
+
 3. For a self-hosted server, set `server` to its URL. If it has [access control](https://docs.ntfy.sh/config/#access-control), create a user with write access to the topic and set either `token` (from `ntfy token add <user>`) or `username` and `password`. **Keep `config.toml` private** then too.
+
 4. Check that it works:
 
    ```sh

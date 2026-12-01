@@ -35,6 +35,7 @@ type webSnapshot struct {
 	Version   string            `json:"version"`
 	At        int64             `json:"at"` // when it was taken, Unix milliseconds
 	Refresh   int               `json:"refresh_seconds"`
+	Columns   int               `json:"columns"` // panels per row; 0 for as many as fit
 	Labels    []string          `json:"labels"`
 	Hosts     []webHost         `json:"hosts"`
 	Alerts    []webAlert        `json:"alerts,omitempty"` // alert services whose last send failed
@@ -70,6 +71,7 @@ func newWebSnapshot(d *dashboard, now time.Time) *webSnapshot {
 		Version: version,
 		At:      now.UnixMilli(),
 		Refresh: d.cfg.Dashboard.RefreshSeconds,
+		Columns: d.cfg.Dashboard.Columns,
 		Labels:  metricLabels[:],
 		Theme:   webTheme(themes[d.cfg.Dashboard.Theme].forTerminal(false)),
 	}

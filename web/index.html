@@ -76,17 +76,23 @@
   .metric .val.warn { color: var(--warn); }
   canvas { width: 100%; height: 32px; display: block; }
   .empty { color: var(--label); }
+  footer {
+    margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted);
+  }
+  footer a { color: var(--label); }
+  footer a:hover { color: var(--spark); }
 
   /* web.custom: the dashboard as the screen of a rack picture. #screen is
      laid out at a fixed size, like the real screen, and scaled to the cutout. */
   body.rack-mode {
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 16px;
   }
   body.rack-mode #rack {
     position: relative;
-    width: min(100%, calc((100vh - 32px) * var(--rack-aspect)));
+    width: min(100%, calc((100vh - 32px - 2.5em) * var(--rack-aspect)));
   }
+  body.rack-mode footer { margin-top: 0; line-height: 2.5em; }
   #rack-img { display: block; width: 100%; height: auto; }
   body.rack-mode #cutout { position: absolute; overflow: hidden; background: var(--bg); }
   body.rack-mode #screen {
@@ -121,6 +127,9 @@
 </div>
 </div>
 </div>
+<footer>
+  <a href="https://github.com/m5lk3n/rackwatch/" target="_blank" rel="noopener">rackwatch on GitHub</a>
+</footer>
 
 <script>
 "use strict";
@@ -267,10 +276,15 @@ function render() {
   if (main.children.length !== wanted.length || wanted.some((r, i) => main.children[i] !== r)) {
     main.replaceChildren(...wanted);
   }
-  // In the rack, like on the real screen: as many columns as fit, then rows.
+  // In the rack, like on the real screen: dashboard.columns or as many columns
+  // as fit, then rows. Elsewhere dashboard.columns is only the most per row, so
+  // narrow windows still wrap: each panel is at least 1/columns of the width.
+  const cols = state.columns || 0;
   main.style.gridTemplateColumns = rack
-    ? `repeat(${Math.max(1, Math.min(wanted.length, Math.floor(SCREEN_W / PANEL_W)))}, minmax(0, 1fr))`
-    : "";
+    ? `repeat(${Math.max(1, Math.min(wanted.length, cols || Math.floor(SCREEN_W / PANEL_W)))}, minmax(0, 1fr))`
+    : cols
+      ? `repeat(auto-fill, minmax(max(min(100%, 330px), calc((100% - ${cols - 1} * 12px) / ${cols})), 1fr))`
+      : "";
   state.hosts.forEach(h => {
     const p = panels.get(h.name);
     const fresh = h.status === "UP";

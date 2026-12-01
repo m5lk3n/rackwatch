@@ -21,6 +21,9 @@ const sourceLocal = "local"
 // maxHosts is how many [[hosts]] a config may list: two rows of five panels.
 const maxHosts = 10
 
+// maxColumns is the most panels dashboard.columns may put side by side.
+const maxColumns = 5
+
 type config struct {
 	Dashboard   dashboardConfig   `toml:"dashboard"`
 	Screensaver screensaverConfig `toml:"screensaver"`
@@ -42,6 +45,7 @@ type dashboardConfig struct {
 	ShowSparklines bool     `toml:"show_sparklines"`
 	SparkGlyphs    string   `toml:"spark_glyphs"`
 	Condensed      bool     `toml:"condensed"`
+	Columns        int      `toml:"columns"` // panels per row; 0 fits as many as the screen has room for
 	MarginTop      int      `toml:"margin_top"`
 	MarginBottom   int      `toml:"margin_bottom"`
 	MarginLeft     int      `toml:"margin_left"`
@@ -262,6 +266,9 @@ func (c config) validate() error {
 	}
 	if c.Dashboard.DownAfter.Duration < c.Dashboard.StaleAfter.Duration {
 		return errors.New("dashboard.down_after must not be shorter than stale_after")
+	}
+	if c.Dashboard.Columns < 0 || c.Dashboard.Columns > maxColumns {
+		return fmt.Errorf("dashboard.columns must be 1 to %d, or 0 to fit as many as there is room for, got %d", maxColumns, c.Dashboard.Columns)
 	}
 	if d := c.Dashboard; d.MarginTop < 0 || d.MarginBottom < 0 || d.MarginLeft < 0 || d.MarginRight < 0 {
 		return errors.New("dashboard.margin_* must not be negative")

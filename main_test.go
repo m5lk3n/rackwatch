@@ -200,6 +200,37 @@ func TestConfigHostLimit(t *testing.T) {
 	}
 }
 
+func TestConfigColumns(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Hosts = []hostConfig{{Name: "a", MetricsSource: sourceLocal}}
+	for _, c := range []int{0, 1, maxColumns} {
+		cfg.Dashboard.Columns = c
+		if err := cfg.validate(); err != nil {
+			t.Errorf("columns = %d rejected: %v", c, err)
+		}
+	}
+	for _, c := range []int{-1, maxColumns + 1} {
+		cfg.Dashboard.Columns = c
+		if err := cfg.validate(); err == nil {
+			t.Errorf("columns = %d accepted, want error", c)
+		}
+	}
+}
+
+func TestPanelColumns(t *testing.T) {
+	for _, tc := range []struct{ n, fit, configured, want int }{
+		{8, 4, 0, 4}, // as many as fit
+		{8, 4, 5, 5}, // configured beats fit
+		{8, 4, 3, 3}, // fewer than fit
+		{3, 4, 5, 3}, // never more than there are panels
+		{8, 0, 0, 1}, // at least one
+	} {
+		if got := panelColumns(tc.n, tc.fit, tc.configured); got != tc.want {
+			t.Errorf("panelColumns(%d, %d, %d) = %d, want %d", tc.n, tc.fit, tc.configured, got, tc.want)
+		}
+	}
+}
+
 func TestConfigDuplicateHost(t *testing.T) {
 	cfg := defaultConfig()
 	cfg.Hosts = []hostConfig{
