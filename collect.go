@@ -72,12 +72,16 @@ func clamp(v, lo, hi float64) float64 {
 }
 
 // skipInterface filters loopback and virtual interfaces so container traffic
-// is not counted twice.
+// is not counted twice. The second row is macOS: tunnels, AirDrop, and the
+// Thunderbolt bridge, which repeats its member interfaces' traffic.
 func skipInterface(dev string) bool {
-	if dev == "lo" {
+	if dev == "lo" || dev == "lo0" {
 		return true
 	}
-	for _, p := range []string{"veth", "docker", "br-", "virbr", "cni", "flannel"} {
+	for _, p := range []string{
+		"veth", "docker", "br-", "virbr", "cni", "flannel",
+		"utun", "awdl", "llw", "bridge",
+	} {
 		if strings.HasPrefix(dev, p) {
 			return true
 		}
@@ -246,6 +250,9 @@ func parseNodeExporter(r io.Reader) (rawSample, error) {
 	s := rawSample{}
 	hwmon, thermal := math.NaN(), math.NaN()
 	net, sawCPU, sawMem := 0.0, false, false
+	// macOS names its memory metrics differently; see below.
+	macTotal, macActive, macWiredCompressed := 0.0, 0.0, 0.0
+	macInternal, macPurgeable := math.NaN(), 0.0
 	netFound := false
 
 	sc := bufio.NewScanner(r)
@@ -271,6 +278,16 @@ func parseNodeExporter(r io.Reader) (rawSample, error) {
 			s.memTotal = value
 		case "node_memory_MemAvailable_bytes":
 			s.memAvail = value
+		case "node_memory_total_bytes":
+			macTotal = value
+		case "node_memory_active_bytes":
+			macActive = value
+		case "node_memory_wired_bytes", "node_memory_compressed_bytes":
+			macWiredCompressed += value
+		case "node_memory_internal_bytes":
+			macInternal = value
+		case "node_memory_purgeable_bytes":
+			macPurgeable = value
 		case "node_filesystem_size_bytes", "node_filesystem_free_bytes", "node_filesystem_avail_bytes":
 			if labels["mountpoint"] != "/" {
 				continue
@@ -287,6 +304,12 @@ func parseNodeExporter(r io.Reader) (rawSample, error) {
 			hwmon = maxNaN(hwmon, value)
 		case "node_thermal_zone_temp":
 			thermal = maxNaN(thermal, value)
+		case "node_thermal_temperature_celsius":
+			// macOS. The "tcal" sensors are fixed calibration values (51.8 °C on
+			// Apple Silicon), not readings, and would always win the max.
+			if !strings.HasSuffix(labels["sensor"], "tcal") {
+				thermal = maxNaN(thermal, value)
+			}
 		case "node_network_receive_bytes_total", "node_network_transmit_bytes_total":
 			if !skipInterface(labels["device"]) {
 				net += value
@@ -296,6 +319,18 @@ func parseNodeExporter(r io.Reader) (rawSample, error) {
 	}
 	if err := sc.Err(); err != nil {
 		return s, err
+	}
+	if !sawMem && macTotal > 0 {
+		// Used as Activity Monitor counts it: app memory (internal minus
+		// purgeable pages) plus wired and compressed. node_exporter before
+		// 1.6 lacks internal and purgeable, so fall back to active pages.
+		app := macActive
+		if !math.IsNaN(macInternal) {
+			app = math.Max(0, macInternal-macPurgeable)
+		}
+		sawMem = true
+		s.memTotal = macTotal
+		s.memAvail = math.Max(0, macTotal-app-macWiredCompressed)
 	}
 	if !sawCPU && !sawMem {
 		return s, errors.New("no node_exporter metrics in response")

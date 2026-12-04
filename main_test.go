@@ -61,6 +61,53 @@ func TestParseNodeExporter(t *testing.T) {
 	}
 }
 
+// Trimmed from node_exporter 1.13.1 on an Apple Silicon Mac.
+const nodeExporterDarwinSample = `node_cpu_seconds_total{cpu="0",mode="idle"} 900
+node_cpu_seconds_total{cpu="0",mode="user"} 100
+node_memory_active_bytes 4e+09
+node_memory_compressed_bytes 1e+09
+node_memory_free_bytes 3e+09
+node_memory_inactive_bytes 5e+09
+node_memory_internal_bytes 2.5e+09
+node_memory_purgeable_bytes 5e+08
+node_memory_total_bytes 1.6e+10
+node_memory_wired_bytes 2e+09
+node_thermal_temperature_celsius{sensor="NAND CH0 temp"} 27
+node_thermal_temperature_celsius{sensor="PMU tcal"} 51.82000732421875
+node_thermal_temperature_celsius{sensor="PMU tdie11"} 39.5
+node_thermal_temperature_celsius{sensor="PMU2 tcal"} 51.82000732421875
+node_thermal_temperature_celsius{sensor="PMU2 tdie1"} 31
+node_network_receive_bytes_total{device="en0"} 1000
+node_network_transmit_bytes_total{device="en0"} 500
+node_network_receive_bytes_total{device="lo0"} 99999
+node_network_receive_bytes_total{device="utun3"} 99999
+node_network_receive_bytes_total{device="bridge0"} 99999
+`
+
+func TestParseNodeExporterDarwin(t *testing.T) {
+	s, err := parseNodeExporter(strings.NewReader(nodeExporterDarwinSample))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// used = (internal - purgeable) + wired + compressed = 2e9 + 2e9 + 1e9
+	if s.memTotal != 16e9 || s.memAvail != 11e9 {
+		t.Errorf("mem = %v/%v, want 11e9/16e9", s.memAvail, s.memTotal)
+	}
+
+	// Older node_exporter without internal/purgeable: active stands in for app memory.
+	old := strings.NewReplacer("node_memory_internal_bytes", "x", "node_memory_purgeable_bytes", "y").
+		Replace(nodeExporterDarwinSample)
+	if s, _ := parseNodeExporter(strings.NewReader(old)); s.memAvail != 9e9 {
+		t.Errorf("mem without internal = %v, want 9e9", s.memAvail)
+	}
+	if s.tempC != 39.5 {
+		t.Errorf("temp = %v, want 39.5 (tcal excluded)", s.tempC)
+	}
+	if s.netBytes != 1500 {
+		t.Errorf("net = %v, want 1500 (lo0, utun and bridge excluded)", s.netBytes)
+	}
+}
+
 func TestParseNodeExporterRejectsOtherEndpoints(t *testing.T) {
 	if _, err := parseNodeExporter(strings.NewReader("<html>nope</html>\n")); err == nil {
 		t.Fatal("expected error for non-node_exporter body")
