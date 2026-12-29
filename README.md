@@ -416,6 +416,7 @@ git tag "$NEW_VERSION" && git push origin "$NEW_VERSION"
 - VS Code is a Microsoft trademark. *The Matrix* and *Blade Runner 2099* are third-party titles and marks. These names are used only to identify sources or describe visual inspiration; rackwatch is not affiliated with or endorsed by Microsoft or the rights holders of *The Matrix* or *Blade Runner 2099*. All third-party names and marks belong to their respective owners.
 - Go module dependencies have their own licenses (including MIT, Apache-2.0 and BSD-style licenses). The release archives currently include rackwatch's [LICENSE](LICENSE), but do not bundle the dependency license texts; consult [go.mod](go.mod) and the upstream module license files before redistributing those archives.
 - The [logo](images/logo.png) is custom-generated art made with Claude Code. AI tools (Claude Code, Copilot and ChatGPT) were used in developing the project.
+- This project links to external websites for convenience. Their content is the sole responsibility of their respective operators; the author of rackwatch has no control over it and accepts no responsibility or liability for it.
 - Use rackwatch at your own risk. It is provided without warranty; take care when installing it on hardware or running the installer with elevated privileges.
 
 ---
