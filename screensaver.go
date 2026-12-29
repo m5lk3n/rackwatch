@@ -2,7 +2,10 @@ package main
 
 import (
 	"image"
+	"maps"
 	"math/rand/v2"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -12,7 +15,42 @@ import (
 // saverFrame is how often the screensaver animates.
 const saverFrame = 80 * time.Millisecond
 
-// matrixPalette colors the screensaver: black, then a near-white head and its
+const (
+	defaultScreensaver = "matrix"
+	allScreensavers    = "all" // takes turns between the screensavers
+)
+
+// screensaver is an animation that covers the whole screen.
+type screensaver interface {
+	ui.Drawable
+	step()                // advances the animation by one frame
+	consoleTheme() *theme // has the palette to load into the Linux console
+}
+
+// screensavers are the choices for screensaver.style, besides allScreensavers.
+var screensavers = map[string]func(console bool) screensaver{
+	defaultScreensaver: func(console bool) screensaver { return newMatrixRain(console) },
+	"tubes":            func(console bool) screensaver { return newLightTubes(console) },
+}
+
+func screensaverNames() string {
+	return strings.Join(append([]string{allScreensavers}, slices.Sorted(maps.Keys(screensavers))...), ", ")
+}
+
+// newScreensavers returns the screensavers to take turns between for a
+// screensaver.style: just the one, or all of them by name. An unknown style
+// has none.
+func newScreensavers(style string, console bool) []screensaver {
+	var out []screensaver
+	for _, name := range slices.Sorted(maps.Keys(screensavers)) {
+		if style == name || style == allScreensavers {
+			out = append(out, screensavers[name](console))
+		}
+	}
+	return out
+}
+
+// matrixPalette colors the matrix screensaver: black, then a near-white head and its
 // trail fading from bright to dark green. Only slots 0-7 are drawn with, since
 // the Linux console shows 8-15 as bold; those repeat 0-7 so bold changes nothing.
 var matrixPalette = [16]uint32{
@@ -27,7 +65,7 @@ var (
 	consoleGlyphs = []rune("0123456789ABCDEFZ:.=*+-<>|$#@%&?")
 )
 
-// matrixRain is the screensaver: columns of green glyphs raining down the
+// matrixRain is a screensaver: columns of green glyphs raining down the
 // screen, as in The Matrix.
 type matrixRain struct {
 	ui.Block
@@ -65,6 +103,8 @@ func newMatrixRain(console bool) *matrixRain {
 	}
 	return m
 }
+
+func (m *matrixRain) consoleTheme() *theme { return m.th }
 
 // fit sizes the rain to the rect, starting it afresh when the size changes.
 func (m *matrixRain) fit() {

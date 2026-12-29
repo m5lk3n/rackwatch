@@ -18,8 +18,11 @@ margin_left = 5
 margin_right = 4
 
 [screensaver]
-# digital rain from The Matrix; any key or touch ends it early
+# any key or touch ends it early
 enabled = true
+# "matrix" (digital rain from The Matrix), "tubes" (shelves of glowing glass tubes changing color)
+# or "all" (a different one each time, in turn)
+style = "matrix"
 interval = "5m"
 duration = "10s"
 

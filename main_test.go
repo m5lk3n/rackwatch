@@ -537,6 +537,63 @@ func TestScreensaverConfig(t *testing.T) {
 	if err := cfg.validate(); err != nil {
 		t.Errorf("disabled screensaver validated: %v", err)
 	}
+	for style, ok := range map[string]bool{"matrix": true, "tubes": true, "all": true, "": false, "toasters": false} {
+		cfg.Screensaver.Style = style
+		if err := cfg.validate(); (err == nil) != ok {
+			t.Errorf("screensaver.style %q validated: %v, want ok = %v", style, err, ok)
+		}
+		want := 0
+		if style == allScreensavers {
+			want = len(screensavers)
+		} else if ok {
+			want = 1
+		}
+		if got := len(newScreensavers(style, false)); got != want {
+			t.Errorf("screensaver.style %q has %d screensavers, want %d", style, got, want)
+		}
+	}
+}
+
+// TestLightTubes animates the tubes at the rack display's size, and at sizes
+// that cut them off.
+func TestLightTubes(t *testing.T) {
+	for _, console := range []bool{false, true} {
+		l := newLightTubes(console)
+		for _, size := range []image.Point{{178, 17}, {80, 24}, {5, 2}, {1, 1}, {0, 0}, {400, 100}} {
+			l.SetRect(0, 0, size.X, size.Y)
+			draw := func() *ui.Buffer {
+				l.step()
+				buf := ui.NewBuffer(l.GetRect())
+				l.Draw(buf)
+				return buf
+			}
+			before := draw()
+			for range 20 {
+				draw()
+			}
+			after := draw()
+			changed := 0
+			seen := make(map[ui.Color]bool)
+			for y := range size.Y {
+				for x := range size.X {
+					c := after.GetCell(image.Pt(x, y))
+					seen[c.Style.Fg], seen[c.Style.Bg] = true, true
+					if c != before.GetCell(image.Pt(x, y)) {
+						changed++
+					}
+					if console && (c.Style.Fg > tcell.ColorSilver || c.Style.Bg > tcell.ColorSilver) {
+						t.Fatalf("console style %+v uses a color tcell can't send to TERM=linux", c.Style)
+					}
+					if !console && (!c.Style.Fg.IsRGB() || !c.Style.Bg.IsRGB()) {
+						t.Fatalf("emulator style %+v should be RGB", c.Style)
+					}
+				}
+			}
+			if size.X >= 80 && (len(seen) != len(l.colors) || changed == 0) {
+				t.Errorf("console=%v %v: %d colors and %d changed cells, want all %d colors and some changes", console, size, len(seen), changed, len(l.colors))
+			}
+		}
+	}
 }
 
 // TestScreensaver animates the matrix rain at the rack display's size and logs

@@ -54,6 +54,7 @@ type dashboardConfig struct {
 
 type screensaverConfig struct {
 	Enabled  bool     `toml:"enabled"`
+	Style    string   `toml:"style"`    // which one, see screensavers, or allScreensavers
 	Interval duration `toml:"interval"` // how often it starts
 	Duration duration `toml:"duration"` // how long it runs
 }
@@ -185,6 +186,7 @@ func defaultConfig() config {
 		},
 		Screensaver: screensaverConfig{
 			Enabled:  true,
+			Style:    defaultScreensaver,
 			Interval: duration{10 * time.Minute},
 			Duration: duration{10 * time.Second},
 		},
@@ -276,6 +278,9 @@ func (c config) validate() error {
 	if _, ok := sparkGlyphSets[c.Dashboard.SparkGlyphs]; !ok && c.Dashboard.SparkGlyphs != sparkGlyphsAuto {
 		return fmt.Errorf("dashboard.spark_glyphs: must be %q, %q, %q or %q, got %q",
 			sparkGlyphsAuto, sparkGlyphsEighths, sparkGlyphsHalves, sparkGlyphsLine, c.Dashboard.SparkGlyphs)
+	}
+	if _, ok := screensavers[c.Screensaver.Style]; !ok && c.Screensaver.Style != allScreensavers {
+		return fmt.Errorf("screensaver.style: unknown screensaver %q (available: %s)", c.Screensaver.Style, screensaverNames())
 	}
 	if s := c.Screensaver; s.Enabled && (s.Duration.Duration <= 0 || s.Interval.Duration <= s.Duration.Duration) {
 		return errors.New("screensaver.duration must be positive and shorter than screensaver.interval")

@@ -114,7 +114,9 @@ func run(cfg config) error {
 		defer web.stop()
 		webRefresh = web.refresh
 	}
-	saver := newMatrixRain(console)
+	savers := newScreensavers(cfg.Screensaver.Style, console)
+	saver := savers[0]
+	nextSaver := 0 // the one to show next time
 	saverOn := false
 	// The black-out period blanks the screen, and on the Linux console turns
 	// the display off; a key or touch shows the dashboard for blackoutWake.
@@ -199,10 +201,10 @@ func run(cfg config) error {
 		saverOn = false
 		frameTicker.Stop()
 		saverEnd, frames = nil, nil
-		// The rain covers the margins too, which the dashboard doesn't repaint.
+		// The screensaver covers the margins too, which the dashboard doesn't repaint.
 		ui.Clear()
 		if console {
-			// Swap the matrix greens back out for the theme's colors.
+			// Swap the screensaver's colors back out for the theme's.
 			themes[cfg.Dashboard.Theme].setConsolePalette(os.Stdout)
 		}
 	}
@@ -211,11 +213,13 @@ func run(cfg config) error {
 			return
 		}
 		saverOn = true
+		saver = savers[nextSaver]
+		nextSaver = (nextSaver + 1) % len(savers)
 		frameTicker = time.NewTicker(saverFrame)
 		frames = frameTicker.C
 		saverEnd = time.After(cfg.Screensaver.Duration.Duration)
 		if console {
-			saver.th.setConsolePalette(os.Stdout)
+			saver.consoleTheme().setConsolePalette(os.Stdout)
 		}
 	}
 
